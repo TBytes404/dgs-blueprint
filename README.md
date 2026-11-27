@@ -1,8 +1,14 @@
 # DGS Accounting & Dashboard
 
-Local-first accounting for installment sales.
+Local-first accounting for installment sales. Documents only — no application code.
 
-- **[USE-CASES.md](USE-CASES.md)** — roles, what we keep, rules and the 14 use cases. **Start here.**
-- **[VISUALS.md](VISUALS.md)** — diagrams, worked examples and printable sheets.
+- **[REQUIREMENTS.md](REQUIREMENTS.md)** — roles, what we keep, rules. **Start here.**
+- **[WORKFLOWS.md](WORKFLOWS.md)** — the 14 things people do.
+- **[VISUALS.md](VISUALS.md)** — diagrams, worked examples, printed sheets.
+- **[docs/DECISIONS.md](docs/DECISIONS.md)** — why things are the way they are.
+- **[docs/TESTING.md](docs/TESTING.md)** — what QA checks.
+- **[CONTRIBUTING.md](CONTRIBUTING.md)** — how to propose a change.
 
-If a rule changes, change it in [USE-CASES.md](USE-CASES.md) first, then update the pictures.
+Not here: application code, or rules nobody has agreed yet. Issues and pull requests live on GitHub.
+
+If a rule changes, change it in [REQUIREMENTS.md](REQUIREMENTS.md) first, then update the other files.

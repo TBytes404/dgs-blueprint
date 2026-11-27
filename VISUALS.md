@@ -1,7 +1,7 @@
 # DGS — Pictures and Examples
 
-> [USE-CASES.md](USE-CASES.md) has the **words**: roles, fields, rules and 14 use cases.
-> This file has the **pictures, worked examples and printable sheets** only. If a rule changes, change the use-cases file first.
+> [REQUIREMENTS.md](REQUIREMENTS.md) has the roles, fields and rules. [WORKFLOWS.md](WORKFLOWS.md) has the 14 use cases.
+> This file has the **pictures, worked examples and printable sheets** only. If a rule changes, change the requirements first.
 
 ---
 
@@ -11,7 +11,7 @@
 flowchart TB
     Owner["<b>Owner</b><br/>setup, prices, due dates,<br/>fixes collections, dashboard"]
     Supervisor["<b>Supervisor</b><br/>own agents, printed sheets,<br/>records money"]
-    Collector["<b>Collector / Agent</b><br/><i>no system login</i>"]
+    Agent["<b>Agent</b><br/><i>no system login</i>"]
     Customer["<b>Customer</b><br/>buys & pays"]
     Booking["<b>Booking</b><br/>sale + payment plan"]
     System[("<b>DGS System</b>")]
@@ -19,12 +19,12 @@ flowchart TB
     Owner -->|"creates"| Supervisor
     Owner -->|"creates"| Customer
     Owner -->|"creates"| Booking
-    Owner -->|"can add agent under any supervisor"| Collector
-    Supervisor -->|"adds own agent"| Collector
-    Supervisor -->|"prints monthly sheet & booking dates"| Collector
-    Collector -->|"visits & collects"| Customer
+    Owner -->|"can add an agent under any supervisor"| Agent
+    Supervisor -->|"adds own agent"| Agent
+    Supervisor -->|"prints monthly sheet & booking dates"| Agent
+    Agent -->|"visits & collects"| Customer
     Customer -.->|"UPI goes straight to Owner"| Owner
-    Collector -->|"cash + signed sheet, with UPI ID"| Supervisor
+    Agent -->|"cash + signed sheet, with UPI ID"| Supervisor
     Supervisor -->|"records collection"| System
     Customer -->|"is linked to"| Booking
     System -->|"dashboard & commission"| Owner
@@ -33,10 +33,10 @@ flowchart TB
 
 ```mermaid
 flowchart LR
-    A((Owner)) --- B((Supervisor)) --- C((Collector)) --- D((Customer))
+    A((Owner)) --- B((Supervisor)) --- C((Agent)) --- D((Customer))
 ```
 
-**Collector has no access to the system.** Everything comes back on paper.
+**Agent has no access to the system.** Everything comes back on paper.
 
 ---
 
@@ -66,21 +66,21 @@ sequenceDiagram
     participant Own as Owner
     participant Sup as Supervisor
     participant Sys as DGS System
-    participant Col as Collector (paper only)
+    participant Ag as Agent (paper only)
     participant Cust as Customer
 
     Own->>Sys: Add customer, supervisor, booking<br/>(final price after interest, due date)
     Sup->>Sys: Print monthly sheet + booking-dates table
     Sys-->>Sup: Printed sheets
-    Sup->>Col: Hand over the sheets
-    Col->>Cust: Ask for this month's amount
+    Sup->>Ag: Hand over the sheets
+    Ag->>Cust: Ask for this month's amount
     alt Cash
-        Cust-->>Col: Cash
+        Cust-->>Ag: Cash
     else UPI
         Cust->>Own: UPI payment
-        Cust-->>Col: Transaction ID (written on sheet)
+        Cust-->>Ag: Transaction ID (written on sheet)
     end
-    Col->>Sup: Money + signed sheet
+    Ag->>Sup: Money + signed sheet
     Sup->>Sys: Record collection (amount, cash/UPI, transaction ID)
     Note over Sys: Still owed drops. Commission updates.<br/>Markers clear only if all missed months are paid.
     Sys-->>Own: Dashboard refreshed
@@ -88,7 +88,7 @@ sequenceDiagram
 
 ```mermaid
 flowchart TD
-    Start(["Collector visits customer"]) --> Q{"Did the customer pay?"}
+    Start(["Agent visits customer"]) --> Q{"Did the customer pay?"}
     Q -->|"Full amount"| Full["Record full amount received"]
     Q -->|"Part amount"| Part["Record part amount received"]
     Q -->|"Nothing / not home"| Skip["No collection record"]
@@ -127,8 +127,8 @@ A part payment lowers the balance but **does not** clear a marker until every mi
 ```mermaid
 flowchart LR
     Cust((Customer)) -->|"UPI payment"| Own((Owner's account))
-    Cust -->|"tells collector the transaction ID"| Col["Collector<br/>writes it on the paper sheet"]
-    Col -->|"hands over signed sheet"| Sup["Supervisor"]
+    Cust -->|"tells the agent the transaction ID"| Ag["Agent<br/>writes it on the paper sheet"]
+    Ag -->|"hands over signed sheet"| Sup["Supervisor"]
     Sup -->|"types ID into the system"| Sys[("DGS System")]
     Own -.->|"money already arrived here"| Sys
 ```
@@ -142,7 +142,7 @@ The system does not receive the UPI money. It only records the **transaction ID*
 Booking: final price **₹24,000**, down payment **₹4,000**, **10 months**, monthly due date **5th**.
 
 | Month | Due date | Due this month | Money received | Still owed after | Marker |
-|---|---|---:|---:|---:|---|
+|---|---|---|---:|---:|---|
 | 1 | 5 Jan | ₹2,000 | ₹2,000 | ₹18,000 | — |
 | 2 | 5 Feb | ₹2,000 | ₹2,000 | ₹16,000 | — |
 | 3 | 5 Mar | ₹2,000 | ₹1,000 *(short)* | ₹15,000 | **Overdue** |
@@ -164,6 +164,8 @@ Agent `A-0007`, March 2026.
 | Booking 3 | ₹1,500 |
 | **Total** | **₹5,000** |
 | **Commission at 10%** | **₹500** |
+
+The monthly sheet prints the money received. The rate is fixed at 10%, so the agent can work out their commission from that total.
 
 The **0.5% yearly bonus** is still to confirm, so it is not shown here.
 
@@ -197,17 +199,17 @@ pie showData
 
 ---
 
-## 9. Printable booking-dates table (collector signs it)
+## 9. Printable booking-dates table (agent signs it)
 
 ```text
 Booking Dates Sheet — Agent A-0007 — March 2026
 
- Booking   Customer        Booking date   Monthly due date   Still owed   Collector sign
+ Booking   Customer        Booking date   Monthly due date   Still owed   Agent sign
  B-1042    Ravi Kumar      05-Jan-2026    5th                ₹18,000      _______________
  B-1055    Sunita Devi     12-Jan-2026    5th                ₹8,000       _______________
  B-1091    Arjun Singh     28-Jan-2026    10th               ₹17,500      _______________
 
- Collector name: ____________________  Signature: ____________________  Date: __________
+ Agent name: ____________________  Signature: ____________________  Date: __________
 ```
 
 ---
@@ -243,13 +245,4 @@ Show future months in a lighter colour labelled **Planned**, and past months in 
 
 ## 11. Decisions and open questions
 
-**Save "still owed" on the booking, or work it out every time?**
-Save it, and update it when a collection changes. Think of a bank passbook: the balance is quick to read, but the list of transactions is the proof. Add a **"Recheck balances"** button that rebuilds balances from the collection list if data was ever edited by hand.
-
-**Create all future collections up to the end of the loan?**
-No. Create a collection only when money actually arrives. Future months are calculated on the fly, so part payments change them automatically. Reports stay clean: every collection row means real money moved.
-
-**Still to confirm** (written in [USE-CASES.md](USE-CASES.md), Section 6):
-
-- how the **0.5% yearly bonus** is calculated and paid
-- whether **advance payments** move future due dates or only reduce the amounts
+Decisions live in [docs/DECISIONS.md](docs/DECISIONS.md). Open questions are in [REQUIREMENTS.md](REQUIREMENTS.md), Section 4.
