@@ -9,34 +9,31 @@
 
 ```mermaid
 flowchart TB
-    Owner["<b>Owner</b><br/>setup, prices, due dates,<br/>fixes collections, dashboard"]
-    Supervisor["<b>Supervisor</b><br/>own agents, printed sheets,<br/>records money"]
+    Owner["<b>Owner</b><br/>only account<br/>customers, series, agents,<br/>bookings, collections, sheets"]
+    Series["<b>Series A–Z</b><br/>one agent each"]
     Agent["<b>Agent</b><br/><i>no system login</i>"]
     Customer["<b>Customer</b><br/>buys & pays"]
-    Booking["<b>Booking</b><br/>sale + payment plan"]
-    System[("<b>DGS System</b>")]
+    Booking["<b>Booking</b><br/>e.g. A-22"]
+    System[("<b>DGS System</b><br/>offline PC app")]
 
-    Owner -->|"creates"| Supervisor
-    Owner -->|"creates"| Customer
-    Owner -->|"creates"| Booking
-    Owner -->|"can add an agent under any supervisor"| Agent
-    Supervisor -->|"adds own agent"| Agent
-    Supervisor -->|"prints monthly sheet & booking dates"| Agent
+    Owner -->|"assigns"| Series
+    Series -->|"has one"| Agent
+    Owner -->|"adds booking under<br/>a chosen series/agent"| Booking
+    Customer -->|"makes"| Booking
+    Owner -->|"prints sheets"| Agent
     Agent -->|"visits & collects"| Customer
     Customer -.->|"UPI goes straight to Owner"| Owner
-    Agent -->|"cash + signed sheet, with UPI ID"| Supervisor
-    Supervisor -->|"records collection"| System
-    Customer -->|"is linked to"| Booking
-    System -->|"dashboard & commission"| Owner
-    System -->|"up-to-date sheets"| Supervisor
+    Agent -->|"cash + signed sheet, with UPI ID"| Owner
+    Owner -->|"records collection"| System
+    System -->|"dashboard, outstanding,<br/>collections by agent"| Owner
 ```
 
 ```mermaid
 flowchart LR
-    A((Owner)) --- B((Supervisor)) --- C((Agent)) --- D((Customer))
+    A((Owner)) --- S((Series)) --- G((Agent)) --- C((Customer))
 ```
 
-**Agent has no access to the system.** Everything comes back on paper.
+**Only the Owner signs in. Agent has no access to the system.** Everything comes back on paper.
 
 ---
 
@@ -46,16 +43,14 @@ flowchart LR
 erDiagram
     PERSON ||--o| CUSTOMER : "is entered as"
     PERSON ||--o| AGENT : "is entered as"
-    PERSON ||--o| SUPERVISOR : "is entered as"
+    AGENT ||--|| SERIES : "has one"
     CUSTOMER ||--o{ BOOKING : "makes"
-    AGENT ||--o{ BOOKING : "is assigned to"
+    SERIES ||--o{ BOOKING : "numbers"
     BOOKING ||--o{ COLLECTION : "receives"
     AGENT ||--o{ COLLECTION : "collects"
-    AGENT ||--o{ COMMISSION : "earns"
-    SUPERVISOR ||--o{ AGENT : "manages"
 ```
 
-**Read this as:** a person can be a customer, an agent or a supervisor. A customer can have many bookings. Each booking has one agent and many collections. Agents earn commission once per month.
+**Read this as:** a person can be a customer or an agent. A customer can make many bookings, in the same or different series. Each series has one agent and one continuing set of booking numbers. Each booking has many collections. Each collection records the agent who collected it. There is no commission record.
 
 ---
 
@@ -64,61 +59,57 @@ erDiagram
 ```mermaid
 sequenceDiagram
     participant Own as Owner
-    participant Sup as Supervisor
     participant Sys as DGS System
     participant Ag as Agent (paper only)
     participant Cust as Customer
 
-    Own->>Sys: Add customer, supervisor, booking<br/>(final price after interest, due date)
-    Sup->>Sys: Print monthly sheet + booking-dates table
-    Sys-->>Sup: Printed sheets
-    Sup->>Ag: Hand over the sheets
-    Ag->>Cust: Ask for this month's amount
+    Own->>Sys: Add customer, agent/series, booking
+    Sys-->>Own: Customer tenure sheet (fixed installments)
+    Own->>Sys: Print monthly sheet + booking-dates table
+    Sys-->>Own: Printed sheets
+    Own->>Ag: Hand over the sheets
+    Ag->>Cust: Ask for the amount to collect
     alt Cash
         Cust-->>Ag: Cash
     else UPI
         Cust->>Own: UPI payment
-        Cust-->>Ag: Transaction ID (written on sheet)
+        Cust-->>Ag: Transaction ID
     end
-    Ag->>Sup: Money + signed sheet
-    Sup->>Sys: Record collection (amount, cash/UPI, transaction ID)
-    Note over Sys: Still owed drops. Commission updates.<br/>Markers clear only if all missed months are paid.
-    Sys-->>Own: Dashboard refreshed
+    Ag->>Ag: Update customer sheet by hand
+    Ag->>Own: Money + signed sheet
+    Own->>Sys: Record collection (amount, cash/UPI, ID, agent)
+    Note over Sys: Still owed drops. Fixed installment stays.<br/>Any payment clears this month's marker.<br/>No commission.
+    Sys-->>Own: Dashboard and collections by agent refresh
 ```
 
 ```mermaid
 flowchart TD
-    Start(["Agent visits customer"]) --> Q{"Did the customer pay?"}
-    Q -->|"Full amount"| Full["Record full amount received"]
-    Q -->|"Part amount"| Part["Record part amount received"]
-    Q -->|"Nothing / not home"| Skip["No collection record"]
-    Full --> Mark["Check overdue & defaulter markers"]
-    Part --> Mark
-    Skip --> Mark
-    Mark --> Clear{"Were all missed months paid?"}
-    Clear -->|"Yes"| Done["Clear markers"]
-    Clear -->|"No"| Stay["Markers stay on"]
-    Done --> Next["Next month's due recalculated"]
-    Stay --> Next
+    Start(["Agent visits customer"]) --> Paid{"Money received?"}
+    Paid -->|"Full or part"| Rec["Owner records collection"]
+    Paid -->|"None"| Skip["No collection record"]
+    Rec --> Clear["Any payment clears this month's marker"]
+    Skip --> Wait{"Due date passed?"}
+    Wait -->|"Yes"| Mark["Show No payment this month"]
+    Wait -->|"No"| Fine["Nothing marked yet"]
 ```
 
 ---
 
-## 4. Overdue and defaulter timeline
+## 4. No-payment timeline
 
 ```mermaid
 flowchart LR
-    Due["Monthly due date"] --> Paid{"Fully paid by then?"}
-    Paid -->|"Yes"| Fine["No marker"]
-    Paid -->|"No / short"| Over["<b>Overdue</b> marker"]
-    Over --> Three{"3 months with no payment?"}
-    Three -->|"Yes"| Def["<b>Defaulter</b> marker"]
-    Three -->|"No"| Stay["Overdue marker stays"]
-    Def --> All["All missed months paid"]
-    All --> Clear["Both markers cleared"]
+    Due["Monthly due date"] --> Paid{"Any payment this month?"}
+    Paid -->|"Yes, even part"| Fine["No marker"]
+    Paid -->|"No"| Over["<b>No payment this month</b>"]
+    Over --> Later{"Payment later this month?"}
+    Later -->|"Yes"| Clear["Marker cleared"]
+    Later -->|"No"| Stay["Marker stays for this month"]
 ```
 
-A part payment lowers the balance but **does not** clear a marker until every missed month is covered.
+There is no separate Defaulter marker.
+
+A part payment clears the month’s marker but the unpaid part stays in still owed and is added to next month’s amount to collect. A customer shown in red because money is still owed is a separate signal.
 
 ---
 
@@ -128,8 +119,8 @@ A part payment lowers the balance but **does not** clear a marker until every mi
 flowchart LR
     Cust((Customer)) -->|"UPI payment"| Own((Owner's account))
     Cust -->|"tells the agent the transaction ID"| Ag["Agent<br/>writes it on the paper sheet"]
-    Ag -->|"hands over signed sheet"| Sup["Supervisor"]
-    Sup -->|"types ID into the system"| Sys[("DGS System")]
+    Ag -->|"hands over signed sheet"| Own
+    Own -->|"types ID into the system"| Sys[("DGS System")]
     Own -.->|"money already arrived here"| Sys
 ```
 
@@ -139,35 +130,35 @@ The system does not receive the UPI money. It only records the **transaction ID*
 
 ## 6. Worked example — one booking
 
-Booking: final price **₹24,000**, down payment **₹4,000**, **10 months**, monthly due date **5th**.
+Booking **A-22**: final price **₹24,000**, down payment **₹4,000**, balance **₹20,000**, **10 months**, monthly due day **5th**, sale **28 Dec 2025**.
 
-| Month | Due date | Due this month | Money received | Still owed after | Marker |
-|---|---|---|---:|---:|---|
-| 1 | 5 Jan | ₹2,000 | ₹2,000 | ₹18,000 | — |
-| 2 | 5 Feb | ₹2,000 | ₹2,000 | ₹16,000 | — |
-| 3 | 5 Mar | ₹2,000 | ₹1,000 *(short)* | ₹15,000 | **Overdue** |
-| 4 | 5 Apr | ₹2,143 | ₹3,143 *(this month + the ₹1,000 missed)* | ₹11,857 | cleared — all missed months paid |
-| 5 | 5 May | ₹1,976 | — | — | — |
+Fixed installment = ₹20,000 ÷ 10 = **₹2,000**. First due date is **5 Jan 2026**.
 
-Amounts are rounded to the nearest rupee. In the last month we collect whatever is left.
+| Month | Due date | Installment | Unpaid from before | To collect this month | Money received | Still owed after | Marker |
+|---|---|---:|---:|---:|---:|---:|---|
+| 1 | 5 Jan | ₹2,000 | ₹0 | ₹2,000 | ₹2,000 | ₹18,000 | — |
+| 2 | 5 Feb | ₹2,000 | ₹0 | ₹2,000 | ₹2,000 | ₹16,000 | — |
+| 3 | 5 Mar | ₹2,000 | ₹0 | ₹2,000 | ₹1,000 *(short)* | ₹15,000 | — |
+| 4 | 5 Apr | ₹2,000 | ₹1,000 | ₹3,000 | ₹3,000 | ₹12,000 | — |
+| 5 | 5 May | ₹2,000 | ₹0 | ₹2,000 | ₹0 | ₹12,000 | **No payment this month** |
+| 6 | 5 Jun | ₹2,000 | ₹2,000 | ₹4,000 | ₹4,000 | ₹8,000 | — |
+
+The installment stays at ₹2,000. The unpaid amount is added to the next month’s collection. Amounts are rounded to the nearest rupee; in the last month, ask for whatever is left.
 
 ---
 
-## 7. Commission example
+## 7. Collections under an agent — example
 
-Agent `A-0007`, March 2026.
+Agent **Ravi Kumar**, series **A**, March 2026.
 
-| Collection | Money received |
-|---|---:|
-| Booking 1 | ₹2,000 |
-| Booking 2 | ₹1,500 |
-| Booking 3 | ₹1,500 |
-| **Total** | **₹5,000** |
-| **Commission at 10%** | **₹500** |
+| Date | Booking | Customer | Money received | Method | UPI ID |
+|---|---|---|---:|---|---|
+| 3 Mar | A-31 | Sunita Devi | ₹2,000 | Cash | — |
+| 6 Mar | A-34 | Arjun Singh | ₹1,500 | UPI | UPI-884210 |
+| 18 Mar | A-38 | Neha Kumari | ₹1,500 | Cash | — |
+| **Total** | | | **₹5,000** | | |
 
-The monthly sheet prints the money received. The rate is fixed at 10%, so the agent can work out their commission from that total.
-
-The **0.5% yearly bonus** is still to confirm, so it is not shown here.
+A collection stays attached to its booking number and records the agent who collected it. If a new agent takes over series A, past collections stay under the old agent; later collections under the same booking numbers go under the new agent. There is no commission.
 
 ---
 
@@ -177,18 +168,18 @@ The **0.5% yearly bonus** is still to confirm, so it is not shown here.
 ┌──────────────────────────────────────────────────────────────────────┐
 │  DGS Dashboard                             March 2026               │
 ├──────────────┬──────────────┬──────────────┬────────────────────────┤
-│ Bookings     │ Received     │ Still owed   │ Commission this month  │
+│ Bookings     │ Received     │ Still owed   │ No payment this month  │
 │ this month   │ this month   │ (all time)   │                        │
-│    18        │   ₹48,500    │   ₹3,21,000  │   ₹4,850               │
-├──────────────┴──────────────┼──────────────┴────────────────────────┤
-│ Overdue bookings: 3         │ Defaulters: 1                         │
-└─────────────────────────────┴───────────────────────────────────────┘
+│    18        │   ₹48,500    │   ₹3,21,000  │    3                   │
+└──────────────┴──────────────┴──────────────┴────────────────────────┘
 
  Monthly money received
  Jan  ████████████████████  ₹42,000
  Feb  █████████████████████ ₹45,000
  Mar  ██████████████████████ ₹48,500  ← current month
 ```
+
+Customers with still owed are shown in red on customer screens. Red is not printed.
 
 ```mermaid
 pie showData
@@ -202,47 +193,71 @@ pie showData
 ## 9. Printable booking-dates table (agent signs it)
 
 ```text
-Booking Dates Sheet — Agent A-0007 — March 2026
+Booking Dates Sheet — Agent Ravi Kumar — Series A — March 2026
 
  Booking   Customer        Booking date   Monthly due date   Still owed   Agent sign
- B-1042    Ravi Kumar      05-Jan-2026    5th                ₹18,000      _______________
- B-1055    Sunita Devi     12-Jan-2026    5th                ₹8,000       _______________
- B-1091    Arjun Singh     28-Jan-2026    10th               ₹17,500      _______________
+ A-31      Sunita Devi     05-Jan-2026    5th                ₹8,000       _______________
+ A-34      Arjun Singh     12-Jan-2026    5th                ₹8,000       _______________
+ A-38      Neha Kumari     28-Jan-2026    10th               ₹9,500       _______________
 
- Agent name: ____________________  Signature: ____________________  Date: __________
+Agent name: ____________________  Signature: ____________________  Date: __________
 ```
 
 ---
 
-## 10. Planned vs. actual
+## 10. Printable customer tenure sheet (given at booking)
+
+```text
+Customer Tenure Sheet — Sunita Devi — Booking A-31
+Series A    Agent Ravi Kumar
+
+Items: [items]                 Final price: ₹14,000      Down payment: ₹2,000
+Balance: ₹12,000               Months: 6                 Monthly installment: ₹2,000
+Due day: 10th                  Booking date: 20-Jan-2026  First due date: 10-Feb-2026
+
+ Month   Due date      Installment   Paid (by hand)   Balance (by hand)   Agent sign
+ 1       10-Feb-2026   ₹2,000        ____________     ____________        ____________
+ 2       10-Mar-2026   ₹2,000        ____________     ____________        ____________
+ 3       10-Apr-2026   ₹2,000        ____________     ____________        ____________
+ 4       10-May-2026   ₹2,000        ____________     ____________        ____________
+ 5       10-Jun-2026   ₹2,000        ____________     ____________        ____________
+ 6       10-Jul-2026   ₹2,000        ____________     ____________        ____________
+
+Last month: whatever is left.
+Printed at booking. Agent updates Paid and Balance by hand.
+```
+
+---
+
+## 11. Planned vs. actual
 
 Only **real money** gets a collection record. Future months are worked out when a sheet or the dashboard is opened.
 
-| Month | Due this month — calculated, no record | Money received — real record |
-|---|---:|---|
-| Jan 2026 | ₹2,000 | ✅ ₹2,000 |
-| Feb 2026 | ₹2,000 | ✅ ₹1,500 |
-| Mar 2026 | ₹2,143 | ⏳ not yet — nothing stored |
-| Apr 2026 | worked out later | ⏳ not yet — nothing stored |
+| Month | Amount to collect — calculated, no record | Money received — real record |
+|---|---|---:|
+| Feb 2026 | ₹2,000 | ✅ ₹2,000 |
+| Mar 2026 | ₹2,000 | ✅ ₹1,500 |
+| Apr 2026 | ₹2,500 *(₹2,000 + ₹500 unpaid)* | ⏳ not yet — nothing stored |
+| May 2026 | worked out later | ⏳ not yet — nothing stored |
 
 ```mermaid
 flowchart LR
     subgraph STORED["✅ Stored in the system"]
-        C1["Jan collection<br/>₹2,000"]
-        C2["Feb collection<br/>₹1,500"]
+        C1["Feb collection<br/>₹2,000"]
+        C2["Mar collection<br/>₹1,500"]
     end
     subgraph CALC["⏳ Calculated on the fly"]
-        P1["Mar due<br/>₹2,143"]
-        P2["Apr due<br/>to be decided"]
+        P1["Apr amount to collect<br/>₹2,500"]
+        P2["May amount to collect<br/>worked out later"]
     end
-    C2 -->|"new balance ÷ months left"| P1
-    P1 -->|"once paid, becomes a stored collection"| Real["✅ Real collection recorded<br/>balance & commission update"]
+    C2 -->|"fixed installment + unpaid earlier"| P1
+    P1 -->|"once paid, becomes a stored collection"| Real["✅ Real collection recorded<br/>balance and marker update"]
 ```
 
 Show future months in a lighter colour labelled **Planned**, and past months in a darker colour labelled **Collected**.
 
 ---
 
-## 11. Decisions and open questions
+## 12. Decisions and open questions
 
 Decisions live in [docs/DECISIONS.md](docs/DECISIONS.md). Open questions are in [REQUIREMENTS.md](REQUIREMENTS.md), Section 4.
